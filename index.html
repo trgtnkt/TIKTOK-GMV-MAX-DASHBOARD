@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Ads Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface2: #f0f1f5;
+    --border: #e2e4ec;
+    --tt-red: #e8173a;
+    --tt-cyan: #00a8a4;
+    --tt-yellow: #d4a000;
+    --tt-purple: #7c3aed;
+    --tt-green: #059669;
+    --text: #1a1a2e;
+    --text-dim: #6b7280;
+    --card-glow-red: 0 2px 12px rgba(232,23,58,0.08);
+    --card-glow-cyan: 0 2px 12px rgba(0,168,164,0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle dot pattern overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, #c8cad4 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.35;
+  }
+
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, rgba(232,23,58,0.04) 0%, rgba(255,255,255,0.9) 50%);
+    box-shadow: 0 1px 0 var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .tiktok-logo {
+    width: 36px;
+    height: 36px;
+    position: relative;
+  }
+
+  .logo-mark {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -1px;
+    position: relative;
+  }
+
+  .logo-mark .r { color: var(--tt-red); }
+  .logo-mark .c { color: var(--tt-cyan); margin-left: -2px; }
+  .logo-mark .w { color: white; }
+
+  .header-title {
+    font-size: 13px;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .date-filter {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .date-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  }
+
+  .date-range label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .date-range input[type="date"] {
+    border: none;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text);
+    cursor: pointer;
+    outline: none;
+    padding: 2px 0;
+  }
+
+  .date-range input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 0.4;
+    cursor: pointer;
+  }
+
+  .range-sep {
+    color: var(--text-dim);
+    font-size: 13px;
+    padding: 0 2px;
+  }
+
+  .preset-btns {
+    display: flex;
+    gap: 4px;
+  }
+
+  .filter-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-dim);
+    font-size: 11px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all 0.18s;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .filter-btn:hover {
+    border-color: #e8173a;
+    color: #e8173a;
+    background: rgba(232,23,58,0.05);
+  }
+
+  .filter-btn.active {
+    border-color: #e8173a;
+    color: #ffffff;
+    background: #e8173a;
+  }
+
+  .main {
+    padding: 28px 32px;
+    max-width: 1600px;
+    margin: 0 auto;
+  }
+
+  /* Summary KPI Row */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .kpi-card.red::before { background: linear-gradient(90deg, var(--tt-red), transparent); }
+  .kpi-card.cyan::before { background: linear-gradient(90deg, var(--tt-cyan), transparent); }
+  .kpi-card.yellow::before { background: linear-gradient(90deg, var(--tt-yellow), transparent); }
+  .kpi-card.purple::before { background: linear-gradient(90deg, var(--tt-purple), transparent); }
+
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  .kpi-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .kpi-card.red .kpi-value { color: #e8173a; }
+  .kpi-card.cyan .kpi-value { color: #00a8a4; }
+  .kpi-card.yellow .kpi-value { color: #d4a000; }
+  .kpi-card.purple .kpi-value { color: #7c3aed; }
+
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* Channel breakdown */
+  .channel-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  .ch-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .ch-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ch-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .ch-name {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+  }
+
+  .ch-rev {
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .ch-meta {
+    display: flex;
+    gap: 14px;
+  }
+
+  .ch-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .ch-stat-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .ch-stat-val {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .ch-roi {
+    margin-top: auto;
+    font-size: 12px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    align-self: flex-start;
+  }
+
+  /* Charts row */
+  .charts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .chart-title span {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    opacity: 0.6;
+  }
+
+  .chart-container {
+    position: relative;
+    height: 260px;
+  }
+
+  .chart-container-sm {
+    position: relative;
+    height: 220px;
+  }
+
+  /* Second row charts */
+  .charts-row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 24px;
+  }
+
+  /* Daily Table */
+  .table-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px;
+    overflow: hidden;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .table-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+  }
+
+  .table-scroll {
+    overflow-x: auto;
+    max-height: 360px;
+    overflow-y: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  thead th {
+    padding: 8px 12px;
+    text-align: right;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    position: sticky;
+    top: 0;
+    background: #ffffff;
+  }
+
+  thead th:first-child { text-align: left; }
+
+  tbody tr {
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+
+  tbody tr:hover { background: #f8f9fb; }
+
+  tbody td {
+    padding: 9px 12px;
+    text-align: right;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    white-space: nowrap;
+    color: var(--text);
+  }
+
+  tbody td:first-child {
+    text-align: left;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    color: var(--text-dim);
+    font-size: 12px;
+  }
+
+  .bar-cell {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .mini-bar {
+    height: 3px;
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: #f4f5f7; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #e8173a; }
+
+  .fade-in {
+    animation: fadeIn 0.4s ease forwards;
+    opacity: 0;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in:nth-child(1) { animation-delay: 0.05s; }
+  .fade-in:nth-child(2) { animation-delay: 0.1s; }
+  .fade-in:nth-child(3) { animation-delay: 0.15s; }
+  .fade-in:nth-child(4) { animation-delay: 0.2s; }
+
+  @media (max-width: 1200px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .channel-kpis { grid-template-columns: repeat(2, 1fr); }
+    .charts-row { grid-template-columns: 1fr; }
+    .charts-row2 { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 768px) {
+    .main { padding: 16px; }
+    .header { padding: 16px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .channel-kpis { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo-mark"><span class="r">◆</span><span class="c">◆</span><span class="w"> TikTok Ads</span></div>
+    <div>
+      <div class="header-title">Performance Dashboard — M.O.I</div>
+    </div>
+  </div>
+  <div class="date-filter">
+    <div class="date-range">
+      <label>From</label>
+      <input type="date" id="dateFrom" value="2026-03-01" onchange="applyDateRange()">
+      <span class="range-sep">→</span>
+      <label>To</label>
+      <input type="date" id="dateTo" value="2026-03-17" onchange="applyDateRange()">
+    </div>
+    <div class="preset-btns">
+      <button class="filter-btn" onclick="setPreset('all')">All</button>
+      <button class="filter-btn" onclick="setPreset('jan')">Jan</button>
+      <button class="filter-btn" onclick="setPreset('feb')">Feb</button>
+      <button class="filter-btn active" onclick="setPreset('mar')">Mar</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- KPI Row -->
+  <div class="kpi-grid">
+    <div class="kpi-card red fade-in">
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value" id="kpi-rev">—</div>
+      <div class="kpi-sub" id="kpi-rev-sub">All channels combined</div>
+    </div>
+    <div class="kpi-card cyan fade-in">
+      <div class="kpi-label">Total Spend</div>
+      <div class="kpi-value" id="kpi-cost">—</div>
+      <div class="kpi-sub" id="kpi-cost-sub">Across all ad types</div>
+    </div>
+    <div class="kpi-card yellow fade-in">
+      <div class="kpi-label">Overall ROI</div>
+      <div class="kpi-value" id="kpi-roi">—</div>
+      <div class="kpi-sub" id="kpi-roi-sub">Revenue / Spend</div>
+    </div>
+    <div class="kpi-card purple fade-in">
+      <div class="kpi-label">Total Orders</div>
+      <div class="kpi-value" id="kpi-orders">—</div>
+      <div class="kpi-sub" id="kpi-orders-sub">All channels</div>
+    </div>
+  </div>
+
+  <!-- Channel Breakdown -->
+  <div class="channel-kpis" id="channel-kpis"></div>
+
+  <!-- Charts row 1 -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-title">
+        Daily Revenue by Channel
+        <div class="legend" id="rev-legend"></div>
+      </div>
+      <div class="chart-container">
+        <canvas id="revChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue Mix <span>by channel</span></div>
+      <div class="chart-container-sm">
+        <canvas id="mixChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts row 2 -->
+  <div class="charts-row2">
+    <div class="chart-card">
+      <div class="chart-title">Daily Spend by Channel</div>
+      <div class="chart-container">
+        <canvas id="costChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">ROI by Channel (Daily)</div>
+      <div class="chart-container">
+        <canvas id="roiChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Daily Table -->
+  <div class="table-card">
+    <div class="table-header">
+      <div class="table-title">Daily Performance Breakdown</div>
+    </div>
+    <div class="table-scroll">
+      <table id="dailyTable">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Product Card Rev</th>
+            <th>Video Owned Rev</th>
+            <th>Video Affiliate Rev</th>
+            <th>Livestream Rev</th>
+            <th>Total Rev</th>
+            <th>Total Cost</th>
+            <th>ROI</th>
+            <th>Orders</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const RAW = [{"date":"2026-01-01","Product Card_Cost":120999989.0,"Video Affiliate_Cost":121099517.0,"Video Owned_Cost":382582742.0,"Product Card_Orders":4040.0,"Video Affiliate_Orders":1180.0,"Video Owned_Orders":3538.0,"Product Card_Revenue":2001366452.0,"Video Affiliate_Revenue":464717280.0,"Video Owned_Revenue":1319714706.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-01","Product Card_Cost":2757930.0,"Video Affiliate_Cost":2626125.0,"Video Owned_Cost":19074149.0,"Product Card_Orders":147.0,"Video Affiliate_Orders":31.0,"Video Owned_Orders":222.0,"Product Card_Revenue":71354649.0,"Video Affiliate_Revenue":11748495.0,"Video Owned_Revenue":77538057.0,"Cost_Livestream":8165261.0,"Revenue_Livestream":51218179.0,"Orders_Livestream":183.0},{"date":"2026-02-02","Product Card_Cost":3823847.0,"Video Affiliate_Cost":3652085.0,"Video Owned_Cost":24770042.0,"Product Card_Orders":235.0,"Video Affiliate_Orders":44.0,"Video Owned_Orders":257.0,"Product Card_Revenue":121561475.0,"Video Affiliate_Revenue":15162989.0,"Video Owned_Revenue":86876575.0,"Cost_Livestream":14064839.0,"Revenue_Livestream":69420143.0,"Orders_Livestream":243.0},{"date":"2026-02-03","Product Card_Cost":5623064.0,"Video Affiliate_Cost":3431198.0,"Video Owned_Cost":23021299.0,"Product Card_Orders":223.0,"Video Affiliate_Orders":40.0,"Video Owned_Orders":268.0,"Product Card_Revenue":113494906.0,"Video Affiliate_Revenue":17274272.0,"Video Owned_Revenue":92620310.0,"Cost_Livestream":12414074.0,"Revenue_Livestream":86572952.0,"Orders_Livestream":256.0},{"date":"2026-02-04","Product Card_Cost":4973413.0,"Video Affiliate_Cost":3562718.0,"Video Owned_Cost":26659173.0,"Product Card_Orders":218.0,"Video Affiliate_Orders":53.0,"Video Owned_Orders":285.0,"Product Card_Revenue":115675734.0,"Video Affiliate_Revenue":22137187.0,"Video Owned_Revenue":113908083.0,"Cost_Livestream":6246004.0,"Revenue_Livestream":51422004.0,"Orders_Livestream":157.0},{"date":"2026-02-05","Product Card_Cost":5144372.0,"Video Affiliate_Cost":5968378.0,"Video Owned_Cost":22665656.0,"Product Card_Orders":207.0,"Video Affiliate_Orders":58.0,"Video Owned_Orders":268.0,"Product Card_Revenue":103059243.0,"Video Affiliate_Revenue":21099958.0,"Video Owned_Revenue":107505281.0,"Cost_Livestream":14960681.0,"Revenue_Livestream":64730548.0,"Orders_Livestream":201.0},{"date":"2026-02-06","Product Card_Cost":4693143.0,"Video Affiliate_Cost":4189748.0,"Video Owned_Cost":28615460.0,"Product Card_Orders":216.0,"Video Affiliate_Orders":47.0,"Video Owned_Orders":303.0,"Product Card_Revenue":118911507.0,"Video Affiliate_Revenue":22860258.0,"Video Owned_Revenue":131345339.0,"Cost_Livestream":10672365.0,"Revenue_Livestream":95254165.0,"Orders_Livestream":272.0},{"date":"2026-02-07","Product Card_Cost":5171315.0,"Video Affiliate_Cost":4421244.0,"Video Owned_Cost":29953612.0,"Product Card_Orders":195.0,"Video Affiliate_Orders":40.0,"Video Owned_Orders":315.0,"Product Card_Revenue":120545061.0,"Video Affiliate_Revenue":16618122.0,"Video Owned_Revenue":157089014.0,"Cost_Livestream":9633456.0,"Revenue_Livestream":64832441.0,"Orders_Livestream":199.0},{"date":"2026-02-08","Product Card_Cost":3971979.0,"Video Affiliate_Cost":2702279.0,"Video Owned_Cost":32578984.0,"Product Card_Orders":176.0,"Video Affiliate_Orders":56.0,"Video Owned_Orders":257.0,"Product Card_Revenue":99216749.0,"Video Affiliate_Revenue":26068659.0,"Video Owned_Revenue":154964924.0,"Cost_Livestream":10740474.0,"Revenue_Livestream":68821510.0,"Orders_Livestream":186.0},{"date":"2026-02-09","Product Card_Cost":2742238.0,"Video Affiliate_Cost":2994148.0,"Video Owned_Cost":20790057.0,"Product Card_Orders":169.0,"Video Affiliate_Orders":43.0,"Video Owned_Orders":152.0,"Product Card_Revenue":96375861.0,"Video Affiliate_Revenue":17782615.0,"Video Owned_Revenue":70641124.0,"Cost_Livestream":3469207.0,"Revenue_Livestream":22145980.0,"Orders_Livestream":58.0},{"date":"2026-02-10","Product Card_Cost":2337502.0,"Video Affiliate_Cost":2638427.0,"Video Owned_Cost":14426368.0,"Product Card_Orders":102.0,"Video Affiliate_Orders":30.0,"Video Owned_Orders":157.0,"Product Card_Revenue":56670396.0,"Video Affiliate_Revenue":10298195.0,"Video Owned_Revenue":68061477.0,"Cost_Livestream":5592946.0,"Revenue_Livestream":32242760.0,"Orders_Livestream":102.0},{"date":"2026-02-11","Product Card_Cost":1145411.0,"Video Affiliate_Cost":1229425.0,"Video Owned_Cost":7495875.0,"Product Card_Orders":58.0,"Video Affiliate_Orders":24.0,"Video Owned_Orders":71.0,"Product Card_Revenue":29398841.0,"Video Affiliate_Revenue":9200569.0,"Video Owned_Revenue":31694354.0,"Cost_Livestream":128633.0,"Revenue_Livestream":3605998.0,"Orders_Livestream":12.0},{"date":"2026-02-12","Product Card_Cost":476603.0,"Video Affiliate_Cost":623189.0,"Video Owned_Cost":3900208.0,"Product Card_Orders":18.0,"Video Affiliate_Orders":7.0,"Video Owned_Orders":39.0,"Product Card_Revenue":8917606.0,"Video Affiliate_Revenue":1949629.0,"Video Owned_Revenue":12996164.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-13","Product Card_Cost":373369.0,"Video Affiliate_Cost":664167.0,"Video Owned_Cost":3962464.0,"Product Card_Orders":13.0,"Video Affiliate_Orders":13.0,"Video Owned_Orders":40.0,"Product Card_Revenue":5361533.0,"Video Affiliate_Revenue":4489452.0,"Video Owned_Revenue":15616119.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-14","Product Card_Cost":467466.0,"Video Affiliate_Cost":544092.0,"Video Owned_Cost":3988442.0,"Product Card_Orders":12.0,"Video Affiliate_Orders":9.0,"Video Owned_Orders":36.0,"Product Card_Revenue":5082686.0,"Video Affiliate_Revenue":3572433.0,"Video Owned_Revenue":10915114.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-15","Product Card_Cost":465915.0,"Video Affiliate_Cost":518192.0,"Video Owned_Cost":4015893.0,"Product Card_Orders":12.0,"Video Affiliate_Orders":5.0,"Video Owned_Orders":35.0,"Product Card_Revenue":6568148.0,"Video Affiliate_Revenue":1659790.0,"Video Owned_Revenue":13210501.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-16","Product Card_Cost":468246.0,"Video Affiliate_Cost":886790.0,"Video Owned_Cost":3644964.0,"Product Card_Orders":19.0,"Video Affiliate_Orders":12.0,"Video Owned_Orders":22.0,"Product Card_Revenue":11403471.0,"Video Affiliate_Revenue":3665999.0,"Video Owned_Revenue":7882397.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-17","Product Card_Cost":475656.0,"Video Affiliate_Cost":746886.0,"Video Owned_Cost":3777458.0,"Product Card_Orders":21.0,"Video Affiliate_Orders":13.0,"Video Owned_Orders":33.0,"Product Card_Revenue":9304968.0,"Video Affiliate_Revenue":3972999.0,"Video Owned_Revenue":12031833.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-18","Product Card_Cost":850284.0,"Video Affiliate_Cost":751178.0,"Video Owned_Cost":3398538.0,"Product Card_Orders":26.0,"Video Affiliate_Orders":11.0,"Video Owned_Orders":40.0,"Product Card_Revenue":15521470.0,"Video Affiliate_Revenue":3366999.0,"Video Owned_Revenue":14735129.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-19","Product Card_Cost":781492.0,"Video Affiliate_Cost":829976.0,"Video Owned_Cost":3388532.0,"Product Card_Orders":29.0,"Video Affiliate_Orders":23.0,"Video Owned_Orders":34.0,"Product Card_Revenue":15911310.0,"Video Affiliate_Revenue":7434997.0,"Video Owned_Revenue":14155294.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-20","Product Card_Cost":761819.0,"Video Affiliate_Cost":944548.0,"Video Owned_Cost":3293633.0,"Product Card_Orders":17.0,"Video Affiliate_Orders":15.0,"Video Owned_Orders":45.0,"Product Card_Revenue":7776995.0,"Video Affiliate_Revenue":5045157.0,"Video Owned_Revenue":15231995.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-21","Product Card_Cost":757392.0,"Video Affiliate_Cost":765467.0,"Video Owned_Cost":3477141.0,"Product Card_Orders":34.0,"Video Affiliate_Orders":11.0,"Video Owned_Orders":61.0,"Product Card_Revenue":17734613.0,"Video Affiliate_Revenue":3128999.0,"Video Owned_Revenue":20316715.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-22","Product Card_Cost":3543059.0,"Video Affiliate_Cost":2509234.0,"Video Owned_Cost":17557490.0,"Product Card_Orders":112.0,"Video Affiliate_Orders":40.0,"Video Owned_Orders":213.0,"Product Card_Revenue":59232850.0,"Video Affiliate_Revenue":14291493.0,"Video Owned_Revenue":71755070.0,"Cost_Livestream":0.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-23","Product Card_Cost":2685851.0,"Video Affiliate_Cost":2009895.0,"Video Owned_Cost":9748318.0,"Product Card_Orders":93.0,"Video Affiliate_Orders":22.0,"Video Owned_Orders":118.0,"Product Card_Revenue":42263349.0,"Video Affiliate_Revenue":7411197.0,"Video Owned_Revenue":42361382.0,"Cost_Livestream":10555873.0,"Revenue_Livestream":55316962.0,"Orders_Livestream":185.0},{"date":"2026-02-24","Product Card_Cost":2740872.0,"Video Affiliate_Cost":2299013.0,"Video Owned_Cost":9301178.0,"Product Card_Orders":121.0,"Video Affiliate_Orders":39.0,"Video Owned_Orders":92.0,"Product Card_Revenue":58354586.0,"Video Affiliate_Revenue":16977262.0,"Video Owned_Revenue":33084567.0,"Cost_Livestream":427.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-25","Product Card_Cost":2951158.0,"Video Affiliate_Cost":2819042.0,"Video Owned_Cost":9542585.0,"Product Card_Orders":88.0,"Video Affiliate_Orders":50.0,"Video Owned_Orders":99.0,"Product Card_Revenue":47621383.0,"Video Affiliate_Revenue":19773414.0,"Video Owned_Revenue":39416682.0,"Cost_Livestream":10610.0,"Revenue_Livestream":0.0,"Orders_Livestream":0.0},{"date":"2026-02-26","Product Card_Cost":3052511.0,"Video Affiliate_Cost":5587504.0,"Video Owned_Cost":11660224.0,"Product Card_Orders":91.0,"Video Affiliate_Orders":53.0,"Video Owned_Orders":128.0,"Product Card_Revenue":56059539.0,"Video Affiliate_Revenue":22216358.0,"Video Owned_Revenue":50846017.0,"Cost_Livestream":8001047.0,"Revenue_Livestream":51117208.0,"Orders_Livestream":165.0},{"date":"2026-02-27","Product Card_Cost":2268804.0,"Video Affiliate_Cost":5279684.0,"Video Owned_Cost":14438812.0,"Product Card_Orders":108.0,"Video Affiliate_Orders":38.0,"Video Owned_Orders":126.0,"Product Card_Revenue":60702380.0,"Video Affiliate_Revenue":16371601.0,"Video Owned_Revenue":54328067.0,"Cost_Livestream":5260282.0,"Revenue_Livestream":38283557.0,"Orders_Livestream":125.0},{"date":"2026-02-28","Product Card_Cost":3343369.0,"Video Affiliate_Cost":4308957.0,"Video Owned_Cost":13885933.0,"Product Card_Orders":141.0,"Video Affiliate_Orders":37.0,"Video Owned_Orders":114.0,"Product Card_Revenue":77236520.0,"Video Affiliate_Revenue":17383933.0,"Video Owned_Revenue":49488651.0,"Cost_Livestream":5865526.0,"Revenue_Livestream":48674467.0,"Orders_Livestream":171.0},{"date":"2026-03-01","Product Card_Cost":4884211.0,"Video Affiliate_Cost":14979613.0,"Video Owned_Cost":26008070.0,"Product Card_Orders":259.0,"Video Affiliate_Orders":118.0,"Video Owned_Orders":254.0,"Product Card_Revenue":155882353.0,"Video Affiliate_Revenue":52562452.0,"Video Owned_Revenue":106902163.0,"Cost_Livestream":23327055.0,"Revenue_Livestream":214574798.0,"Orders_Livestream":334.0},{"date":"2026-03-02","Product Card_Cost":14304126.0,"Video Affiliate_Cost":17903531.0,"Video Owned_Cost":45528330.0,"Product Card_Orders":413.0,"Video Affiliate_Orders":129.0,"Video Owned_Orders":243.0,"Product Card_Revenue":259009791.0,"Video Affiliate_Revenue":70570576.0,"Video Owned_Revenue":149979366.0,"Cost_Livestream":133414618.0,"Revenue_Livestream":1280974811.0,"Orders_Livestream":2416.0},{"date":"2026-03-03","Product Card_Cost":5359543.0,"Video Affiliate_Cost":10558633.0,"Video Owned_Cost":27523364.0,"Product Card_Orders":227.0,"Video Affiliate_Orders":77.0,"Video Owned_Orders":164.0,"Product Card_Revenue":117382911.0,"Video Affiliate_Revenue":43640503.0,"Video Owned_Revenue":88985666.0,"Cost_Livestream":23615306.0,"Revenue_Livestream":54434757.0,"Orders_Livestream":161.0},{"date":"2026-03-04","Product Card_Cost":1878700.0,"Video Affiliate_Cost":3757852.0,"Video Owned_Cost":12997879.0,"Product Card_Orders":92.0,"Video Affiliate_Orders":39.0,"Video Owned_Orders":99.0,"Product Card_Revenue":54586067.0,"Video Affiliate_Revenue":16439137.0,"Video Owned_Revenue":51934708.0,"Cost_Livestream":6124859.0,"Revenue_Livestream":39194981.0,"Orders_Livestream":97.0},{"date":"2026-03-05","Product Card_Cost":2133548.0,"Video Affiliate_Cost":3678984.0,"Video Owned_Cost":10788781.0,"Product Card_Orders":89.0,"Video Affiliate_Orders":35.0,"Video Owned_Orders":78.0,"Product Card_Revenue":50365375.0,"Video Affiliate_Revenue":19591245.0,"Video Owned_Revenue":43484505.0,"Cost_Livestream":7871981.0,"Revenue_Livestream":31965778.0,"Orders_Livestream":103.0},{"date":"2026-03-06","Product Card_Cost":1583386.0,"Video Affiliate_Cost":7409720.0,"Video Owned_Cost":8855048.0,"Product Card_Orders":98.0,"Video Affiliate_Orders":64.0,"Video Owned_Orders":80.0,"Product Card_Revenue":56175574.0,"Video Affiliate_Revenue":27754680.0,"Video Owned_Revenue":36031112.0,"Cost_Livestream":6700449.0,"Revenue_Livestream":28695410.0,"Orders_Livestream":82.0},{"date":"2026-03-07","Product Card_Cost":3248941.0,"Video Affiliate_Cost":4255339.0,"Video Owned_Cost":15057934.0,"Product Card_Orders":133.0,"Video Affiliate_Orders":51.0,"Video Owned_Orders":93.0,"Product Card_Revenue":62297527.0,"Video Affiliate_Revenue":21305158.0,"Video Owned_Revenue":58495190.0,"Cost_Livestream":1261249.0,"Revenue_Livestream":3912280.0,"Orders_Livestream":15.0},{"date":"2026-03-08","Product Card_Cost":2911077.0,"Video Affiliate_Cost":3277789.0,"Video Owned_Cost":10074248.0,"Product Card_Orders":112.0,"Video Affiliate_Orders":48.0,"Video Owned_Orders":69.0,"Product Card_Revenue":50977236.0,"Video Affiliate_Revenue":17129082.0,"Video Owned_Revenue":33741072.0,"Cost_Livestream":7785833.0,"Revenue_Livestream":35978601.0,"Orders_Livestream":114.0},{"date":"2026-03-09","Product Card_Cost":2182731.0,"Video Affiliate_Cost":4370575.0,"Video Owned_Cost":7151703.0,"Product Card_Orders":105.0,"Video Affiliate_Orders":70.0,"Video Owned_Orders":58.0,"Product Card_Revenue":48238267.0,"Video Affiliate_Revenue":22236582.0,"Video Owned_Revenue":29006983.0,"Cost_Livestream":5537489.0,"Revenue_Livestream":25183883.0,"Orders_Livestream":77.0},{"date":"2026-03-10","Product Card_Cost":2338761.0,"Video Affiliate_Cost":8529540.0,"Video Owned_Cost":5418237.0,"Product Card_Orders":152.0,"Video Affiliate_Orders":251.0,"Video Owned_Orders":75.0,"Product Card_Revenue":50220600.0,"Video Affiliate_Revenue":53013030.0,"Video Owned_Revenue":29121873.0,"Cost_Livestream":4024892.0,"Revenue_Livestream":31509179.0,"Orders_Livestream":107.0},{"date":"2026-03-11","Product Card_Cost":1435426.0,"Video Affiliate_Cost":9147678.0,"Video Owned_Cost":3620237.0,"Product Card_Orders":140.0,"Video Affiliate_Orders":259.0,"Video Owned_Orders":94.0,"Product Card_Revenue":49212160.0,"Video Affiliate_Revenue":52355863.0,"Video Owned_Revenue":26790040.0,"Cost_Livestream":3833581.0,"Revenue_Livestream":28923974.0,"Orders_Livestream":96.0},{"date":"2026-03-12","Product Card_Cost":1241431.0,"Video Affiliate_Cost":7269850.0,"Video Owned_Cost":4230282.0,"Product Card_Orders":130.0,"Video Affiliate_Orders":180.0,"Video Owned_Orders":95.0,"Product Card_Revenue":39608988.0,"Video Affiliate_Revenue":38191017.0,"Video Owned_Revenue":24267873.0,"Cost_Livestream":5493518.0,"Revenue_Livestream":29853478.0,"Orders_Livestream":116.0},{"date":"2026-03-13","Product Card_Cost":1385246.0,"Video Affiliate_Cost":9325096.0,"Video Owned_Cost":3556248.0,"Product Card_Orders":161.0,"Video Affiliate_Orders":301.0,"Video Owned_Orders":86.0,"Product Card_Revenue":48095614.0,"Video Affiliate_Revenue":60413699.0,"Video Owned_Revenue":23349965.0,"Cost_Livestream":4453444.0,"Revenue_Livestream":34329566.0,"Orders_Livestream":116.0},{"date":"2026-03-14","Product Card_Cost":1642870.0,"Video Affiliate_Cost":6657667.0,"Video Owned_Cost":4876044.0,"Product Card_Orders":138.0,"Video Affiliate_Orders":174.0,"Video Owned_Orders":91.0,"Product Card_Revenue":56918982.0,"Video Affiliate_Revenue":37754366.0,"Video Owned_Revenue":24764122.0,"Cost_Livestream":4851812.0,"Revenue_Livestream":43421813.0,"Orders_Livestream":156.0},{"date":"2026-03-15","Product Card_Cost":1875629.0,"Video Affiliate_Cost":5152842.0,"Video Owned_Cost":5185605.0,"Product Card_Orders":111.0,"Video Affiliate_Orders":99.0,"Video Owned_Orders":73.0,"Product Card_Revenue":41132904.0,"Video Affiliate_Revenue":25005231.0,"Video Owned_Revenue":24752142.0,"Cost_Livestream":6953582.0,"Revenue_Livestream":52932168.0,"Orders_Livestream":186.0},{"date":"2026-03-16","Product Card_Cost":983641.0,"Video Affiliate_Cost":4679870.0,"Video Owned_Cost":3516847.0,"Product Card_Orders":67.0,"Video Affiliate_Orders":56.0,"Video Owned_Orders":53.0,"Product Card_Revenue":24966552.0,"Video Affiliate_Revenue":11559491.0,"Video Owned_Revenue":18222648.0,"Cost_Livestream":5420107.0,"Revenue_Livestream":19022486.0,"Orders_Livestream":75.0},{"date":"2026-03-17","Product Card_Cost":1454551.0,"Video Affiliate_Cost":2870315.0,"Video Owned_Cost":6353239.0,"Product Card_Orders":71.0,"Video Affiliate_Orders":55.0,"Video Owned_Orders":64.0,"Product Card_Revenue":30084228.0,"Video Affiliate_Revenue":15171780.0,"Video Owned_Revenue":22180986.0,"Cost_Livestream":3151931.0,"Revenue_Livestream":13331029.0,"Orders_Livestream":37.0}];
+
+const COLORS = {
+  'Product Card': '#e8173a',
+  'Video Owned': '#00a8a4',
+  'Video Affiliate': '#d4a000',
+  'Livestream': '#7c3aed'
+};
+
+const COLORS_ALPHA = {
+  'Product Card': 'rgba(232,23,58,0.1)',
+  'Video Owned': 'rgba(0,168,164,0.1)',
+  'Video Affiliate': 'rgba(212,160,0,0.1)',
+  'Livestream': 'rgba(124,58,237,0.1)'
+};
+
+let currentFilter = 'mar';
+let revChart, mixChart, costChart, roiChart;
+
+function fmt(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(1) + 'B';
+  if (n >= 1e6) return (n/1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(0) + 'K';
+  return n.toFixed(0);
+}
+
+function fmtFull(n) {
+  return n.toLocaleString('vi-VN');
+}
+
+function getFiltered(filter) {
+  if (filter === 'all') return RAW;
+  if (filter === 'jan') return RAW.filter(d => d.date.startsWith('2026-01'));
+  if (filter === 'feb') return RAW.filter(d => d.date.startsWith('2026-02'));
+  if (filter === 'mar') return RAW.filter(d => d.date.startsWith('2026-03'));
+  return RAW;
+}
+
+function applyDateRange() {
+  const from = document.getElementById('dateFrom').value;
+  const to = document.getElementById('dateTo').value;
+  if (!from || !to) return;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  const filtered = RAW.filter(d => d.date >= from && d.date <= to);
+  render(filtered);
+}
+
+function setPreset(f) {
+  let from, to;
+  if (f === 'all') { from = '2026-01-01'; to = '2026-03-17'; }
+  else if (f === 'jan') { from = '2026-01-01'; to = '2026-01-31'; }
+  else if (f === 'feb') { from = '2026-02-01'; to = '2026-02-28'; }
+  else if (f === 'mar') { from = '2026-03-01'; to = '2026-03-17'; }
+  document.getElementById('dateFrom').value = from;
+  document.getElementById('dateTo').value = to;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  render(RAW.filter(d => d.date >= from && d.date <= to));
+}
+
+function render(data) {
+  const totPC_Rev = data.reduce((s,d) => s + d['Product Card_Revenue'], 0);
+  const totVO_Rev = data.reduce((s,d) => s + d['Video Owned_Revenue'], 0);
+  const totVA_Rev = data.reduce((s,d) => s + d['Video Affiliate_Revenue'], 0);
+  const totLS_Rev = data.reduce((s,d) => s + d['Revenue_Livestream'], 0);
+  const totalRev = totPC_Rev + totVO_Rev + totVA_Rev + totLS_Rev;
+
+  const totPC_Cost = data.reduce((s,d) => s + d['Product Card_Cost'], 0);
+  const totVO_Cost = data.reduce((s,d) => s + d['Video Owned_Cost'], 0);
+  const totVA_Cost = data.reduce((s,d) => s + d['Video Affiliate_Cost'], 0);
+  const totLS_Cost = data.reduce((s,d) => s + d['Cost_Livestream'], 0);
+  const totalCost = totPC_Cost + totVO_Cost + totVA_Cost + totLS_Cost;
+
+  const totPC_Ord = data.reduce((s,d) => s + d['Product Card_Orders'], 0);
+  const totVO_Ord = data.reduce((s,d) => s + d['Video Owned_Orders'], 0);
+  const totVA_Ord = data.reduce((s,d) => s + d['Video Affiliate_Orders'], 0);
+  const totLS_Ord = data.reduce((s,d) => s + d['Orders_Livestream'], 0);
+  const totalOrders = totPC_Ord + totVO_Ord + totVA_Ord + totLS_Ord;
+
+  const roi = totalCost > 0 ? (totalRev / totalCost) : 0;
+
+  // KPIs
+  document.getElementById('kpi-rev').textContent = fmt(totalRev) + ' ₫';
+  document.getElementById('kpi-cost').textContent = fmt(totalCost) + ' ₫';
+  document.getElementById('kpi-roi').textContent = roi.toFixed(1) + 'x';
+  document.getElementById('kpi-orders').textContent = fmt(totalOrders);
+
+  // Channel cards
+  const channels = [
+    { name: 'Product Card', color: '#fe2c55', bg: 'rgba(254,44,85,0.08)', rev: totPC_Rev, cost: totPC_Cost, ord: totPC_Ord },
+    { name: 'Video Owned', color: '#25f4ee', bg: 'rgba(37,244,238,0.08)', rev: totVO_Rev, cost: totVO_Cost, ord: totVO_Ord },
+    { name: 'Video Affiliate', color: '#ffd700', bg: 'rgba(255,215,0,0.08)', rev: totVA_Rev, cost: totVA_Cost, ord: totVA_Ord },
+    { name: 'Livestream', color: '#9b5de5', bg: 'rgba(155,93,229,0.08)', rev: totLS_Rev, cost: totLS_Cost, ord: totLS_Ord },
+  ];
+
+  const chEl = document.getElementById('channel-kpis');
+  chEl.innerHTML = channels.map(ch => {
+    const chRoi = ch.cost > 0 ? (ch.rev / ch.cost) : 0;
+    const pct = totalRev > 0 ? (ch.rev / totalRev * 100) : 0;
+    return `
+    <div class="ch-card">
+      <div class="ch-header">
+        <div class="ch-dot" style="background:${ch.color}"></div>
+        <div class="ch-name">${ch.name}</div>
+      </div>
+      <div class="ch-rev">${fmt(ch.rev)} ₫</div>
+      <div class="ch-meta">
+        <div class="ch-stat">
+          <div class="ch-stat-label">Spend</div>
+          <div class="ch-stat-val">${fmt(ch.cost)} ₫</div>
+        </div>
+        <div class="ch-stat">
+          <div class="ch-stat-label">Orders</div>
+          <div class="ch-stat-val">${fmt(ch.ord)}</div>
+        </div>
+        <div class="ch-stat">
+          <div class="ch-stat-label">Share</div>
+          <div class="ch-stat-val">${pct.toFixed(1)}%</div>
+        </div>
+      </div>
+      <div class="ch-roi" style="background:${ch.bg};color:${ch.color}">ROI ${chRoi.toFixed(1)}x</div>
+    </div>`;
+  }).join('');
+
+  const labels = data.map(d => d.date.slice(5));
+
+  // Revenue chart
+  const revData = {
+    labels,
+    datasets: [
+      { label: 'Product Card', data: data.map(d => d['Product Card_Revenue']/1e6), backgroundColor: COLORS_ALPHA['Product Card'], borderColor: COLORS['Product Card'], borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0 },
+      { label: 'Video Owned', data: data.map(d => d['Video Owned_Revenue']/1e6), backgroundColor: COLORS_ALPHA['Video Owned'], borderColor: COLORS['Video Owned'], borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0 },
+      { label: 'Video Affiliate', data: data.map(d => d['Video Affiliate_Revenue']/1e6), backgroundColor: COLORS_ALPHA['Video Affiliate'], borderColor: COLORS['Video Affiliate'], borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0 },
+      { label: 'Livestream', data: data.map(d => d['Revenue_Livestream']/1e6), backgroundColor: COLORS_ALPHA['Livestream'], borderColor: COLORS['Livestream'], borderWidth: 1.5, fill: true, tension: 0.4, pointRadius: 0 },
+    ]
+  };
+
+  if (revChart) revChart.destroy();
+  revChart = new Chart(document.getElementById('revChart'), {
+    type: 'line',
+    data: revData,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor: '#e2e4ec',
+          borderWidth: 1,
+          titleColor: '#6b7280',
+          bodyColor: '#1a1a2e',
+          callbacks: {
+            label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}M ₫`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#6b7280', font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => v + 'M' } }
+      }
+    }
+  });
+
+  // Legend
+  document.getElementById('rev-legend').innerHTML = Object.keys(COLORS).map(k =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${COLORS[k]}"></div>${k}</div>`
+  ).join('');
+
+  // Mix pie chart
+  if (mixChart) mixChart.destroy();
+  mixChart = new Chart(document.getElementById('mixChart'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Product Card', 'Video Owned', 'Video Affiliate', 'Livestream'],
+      datasets: [{
+        data: [totPC_Rev, totVO_Rev, totVA_Rev, totLS_Rev].map(v => v/1e6),
+        backgroundColor: [COLORS['Product Card'], COLORS['Video Owned'], COLORS['Video Affiliate'], COLORS['Livestream']],
+        borderWidth: 2,
+        borderColor: '#ffffff',
+        hoverOffset: 6
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { color: '#6b7280', font: { size: 10 }, boxWidth: 8, padding: 10 }
+        },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor: '#e2e4ec',
+          borderWidth: 1,
+          titleColor: '#6b7280',
+          bodyColor: '#1a1a2e',
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed.toFixed(0)}M ₫ (${(ctx.parsed/(totalRev/1e6)*100).toFixed(1)}%)`
+          }
+        }
+      }
+    }
+  });
+
+  // Cost chart
+  const costData = {
+    labels,
+    datasets: [
+      { label: 'Product Card', data: data.map(d => d['Product Card_Cost']/1e6), backgroundColor: COLORS['Product Card'], stack: 'cost' },
+      { label: 'Video Owned', data: data.map(d => d['Video Owned_Cost']/1e6), backgroundColor: COLORS['Video Owned'], stack: 'cost' },
+      { label: 'Video Affiliate', data: data.map(d => d['Video Affiliate_Cost']/1e6), backgroundColor: COLORS['Video Affiliate'], stack: 'cost' },
+      { label: 'Livestream', data: data.map(d => d['Cost_Livestream']/1e6), backgroundColor: COLORS['Livestream'], stack: 'cost' },
+    ]
+  };
+
+  if (costChart) costChart.destroy();
+  costChart = new Chart(document.getElementById('costChart'), {
+    type: 'bar',
+    data: costData,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor: '#e2e4ec',
+          borderWidth: 1,
+          titleColor: '#6b7280',
+          bodyColor: '#1a1a2e',
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}M ₫` }
+        }
+      },
+      scales: {
+        x: { stacked: true, grid: { display: false }, ticks: { color: '#6b7280', font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { stacked: true, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => v + 'M' } }
+      }
+    }
+  });
+
+  // ROI chart
+  const roiData = {
+    labels,
+    datasets: [
+      { label: 'Product Card', data: data.map(d => d['Product Card_Cost'] > 0 ? d['Product Card_Revenue']/d['Product Card_Cost'] : 0), borderColor: COLORS['Product Card'], borderWidth: 2, fill: false, tension: 0.4, pointRadius: 0 },
+      { label: 'Video Owned', data: data.map(d => d['Video Owned_Cost'] > 0 ? d['Video Owned_Revenue']/d['Video Owned_Cost'] : 0), borderColor: COLORS['Video Owned'], borderWidth: 2, fill: false, tension: 0.4, pointRadius: 0 },
+      { label: 'Video Affiliate', data: data.map(d => d['Video Affiliate_Cost'] > 0 ? d['Video Affiliate_Revenue']/d['Video Affiliate_Cost'] : 0), borderColor: COLORS['Video Affiliate'], borderWidth: 2, fill: false, tension: 0.4, pointRadius: 0 },
+      { label: 'Livestream', data: data.map(d => d['Cost_Livestream'] > 0 ? d['Revenue_Livestream']/d['Cost_Livestream'] : null), borderColor: COLORS['Livestream'], borderWidth: 2, fill: false, tension: 0.4, pointRadius: 0, spanGaps: false },
+    ]
+  };
+
+  if (roiChart) roiChart.destroy();
+  roiChart = new Chart(document.getElementById('roiChart'), {
+    type: 'line',
+    data: roiData,
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#6b7280', font: { size: 10 }, boxWidth: 8 } },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          borderColor: '#e2e4ec',
+          borderWidth: 1,
+          titleColor: '#6b7280',
+          bodyColor: '#1a1a2e',
+          callbacks: { label: ctx => ctx.parsed.y != null ? ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}x` : '' }
+        }
+      },
+      scales: {
+        x: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#6b7280', font: { size: 10 }, maxTicksLimit: 10 } },
+        y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: v => v.toFixed(0) + 'x' } }
+      }
+    }
+  });
+
+  // Table
+  const tbody = document.getElementById('tableBody');
+  const maxRev = Math.max(...data.map(d => d['Product Card_Revenue'] + d['Video Owned_Revenue'] + d['Video Affiliate_Revenue'] + d['Revenue_Livestream']));
+
+  tbody.innerHTML = [...data].reverse().map(d => {
+    const tot_rev = d['Product Card_Revenue'] + d['Video Owned_Revenue'] + d['Video Affiliate_Revenue'] + d['Revenue_Livestream'];
+    const tot_cost = d['Product Card_Cost'] + d['Video Owned_Cost'] + d['Video Affiliate_Cost'] + d['Cost_Livestream'];
+    const roi = tot_cost > 0 ? tot_rev / tot_cost : 0;
+    const tot_ord = d['Product Card_Orders'] + d['Video Owned_Orders'] + d['Video Affiliate_Orders'] + d['Orders_Livestream'];
+    const barW = Math.round(tot_rev / maxRev * 60);
+    return `<tr>
+      <td>${d.date}</td>
+      <td>${fmt(d['Product Card_Revenue'])}</td>
+      <td>${fmt(d['Video Owned_Revenue'])}</td>
+      <td>${fmt(d['Video Affiliate_Revenue'])}</td>
+      <td>${fmt(d['Revenue_Livestream'])}</td>
+      <td><div class="bar-cell"><div class="mini-bar" style="width:${barW}px;background:var(--tt-red)"></div>${fmt(tot_rev)}</div></td>
+      <td>${fmt(tot_cost)}</td>
+      <td style="color:${roi > 5 ? 'var(--tt-green)' : roi > 3 ? 'var(--tt-yellow)' : 'var(--tt-red)'}">${roi.toFixed(1)}x</td>
+      <td>${fmt(tot_ord)}</td>
+    </tr>`;
+  }).join('');
+}
+
+// Init
+Chart.defaults.color = '#6b7280';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+render(RAW.filter(d => d.date >= '2026-03-01' && d.date <= '2026-03-17'));
+</script>
+</body>
+</html>
